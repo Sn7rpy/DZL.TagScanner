@@ -122,9 +122,10 @@ struct ItemsView: View {
             return value
         }
 
-        var csv = "barcode,count\n"
+        var csv = "Barcode, \n"
         for item in sortedItems {
-            csv += "\(escape(item.code)),\(item.count)\n"
+            for _ in 0..<item.count{
+                csv += "\(escape(item.code)), \n"}
         }
 
         let safeName = list.name
