@@ -138,7 +138,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
                   let transformed = previewLayer.transformedMetadataObject(for: readable) else { continue }
 
             if transformed.bounds.minX <= midX && transformed.bounds.maxX >= midX {
-                pausedUntil = Date().addingTimeInterval(0.5)
+                pausedUntil = Date().addingTimeInterval(0.75)
                 onScan?(value)
                 return
             }
