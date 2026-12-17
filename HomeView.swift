@@ -6,6 +6,8 @@ struct HomeView: View {
     @State private var newName = ""
     @State private var openID: UUID?
 
+    private let rowInsets = EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20)
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -19,39 +21,56 @@ struct HomeView: View {
 
             Rectangle().fill(Theme.red).frame(height: 4)
 
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    Button {
-                        newName = ""
-                        showNewAlert = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "plus")
-                                .font(.system(size: 20, weight: .bold))
-                            Text("NEW LIST")
-                                .font(.system(size: 18, weight: .heavy))
-                            Spacer()
-                        }
-                        .foregroundColor(.white)
-                        .padding(16)
-                        .frame(maxWidth: .infinity)
-                        .background(Theme.red)
+            List {
+                Button {
+                    newName = ""
+                    showNewAlert = true
+                } label: {
+                    HStack {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .bold))
+                        Text("NEW LIST")
+                            .font(.system(size: 18, weight: .heavy))
+                        Spacer()
                     }
-                    .buttonStyle(.plain)
-
-                    if store.lists.isEmpty {
-                        Text("No lists yet.")
-                            .font(.system(size: 15))
-                            .foregroundColor(Color.black.opacity(0.5))
-                            .padding(.top, 24)
-                    }
-
-                    ForEach(store.lists) { list in
-                        row(for: list)
-                    }
+                    .foregroundColor(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.red)
                 }
-                .padding(20)
+                .buttonStyle(.plain)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 6, trailing: 20))
+
+                if store.lists.isEmpty {
+                    Text("No lists yet.")
+                        .font(.system(size: 15))
+                        .foregroundColor(Color.black.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+
+                ForEach(store.lists) { list in
+                    row(for: list)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(rowInsets)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                store.delete(list.id)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .tint(Theme.red)
+                            .accessibilityLabel("Delete list")
+                        }
+                }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
         .background(Color.white.ignoresSafeArea())
         .alert("New list", isPresented: $showNewAlert) {
@@ -96,15 +115,9 @@ struct HomeView: View {
                     .padding(.trailing, 14)
             }
             .frame(maxWidth: .infinity)
+            .background(Color.white)
             .overlay(Rectangle().stroke(Color.black, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            Button(role: .destructive) {
-                store.delete(list.id)
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-        }
     }
 }

@@ -7,6 +7,7 @@ struct ItemsView: View {
     let listID: UUID
 
     @State private var csvURL: URL?
+    @State private var barcodeItem: BarcodeItem?
 
     private var list: ScanList? { store.list(listID) }
 
@@ -44,6 +45,12 @@ struct ItemsView: View {
                 Text("\(list?.totalCount ?? 0) items · \(list?.uniqueCount ?? 0) unique")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(Color.black.opacity(0.6))
+                if !sortedItems.isEmpty {
+                    Text("SWIPE AN ITEM RIGHT TO SHOW ITS BARCODE")
+                        .font(.system(size: 11, weight: .heavy))
+                        .foregroundColor(Theme.red)
+                        .padding(.top, 2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
@@ -64,40 +71,54 @@ struct ItemsView: View {
 
             Rectangle().fill(Theme.red).frame(height: 4)
 
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    if sortedItems.isEmpty {
-                        Text("Nothing scanned yet.")
-                            .font(.system(size: 15))
-                            .foregroundColor(Color.black.opacity(0.5))
-                            .padding(.top, 32)
-                    }
-                    ForEach(sortedItems, id: \.code) { item in
-                        HStack {
-                            Text(item.code)
-                                .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                                .foregroundColor(.black)
-                                .lineLimit(2)
-                            Spacer()
-                            Text("×\(item.count)")
-                                .font(.system(size: 17, weight: .heavy))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Theme.red)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
+            List {
+                if sortedItems.isEmpty {
+                    Text("Nothing scanned yet.")
+                        .font(.system(size: 15))
+                        .foregroundColor(Color.black.opacity(0.5))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.white)
+                }
 
-                        Rectangle()
-                            .fill(Color.black.opacity(0.15))
-                            .frame(height: 1)
+                ForEach(sortedItems, id: \.code) { item in
+                    HStack {
+                        Text(item.code)
+                            .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                            .foregroundColor(.black)
+                            .lineLimit(2)
+                        Spacer()
+                        Text("×\(item.count)")
+                            .font(.system(size: 17, weight: .heavy))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Theme.red)
+                    }
+                    .padding(.vertical, 12)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                    .listRowBackground(Color.white)
+                    .listRowSeparatorTint(Color.black.opacity(0.15))
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            barcodeItem = BarcodeItem(code: item.code)
+                        } label: {
+                            Image(systemName: "barcode")
+                        }
+                        .tint(Theme.red)
+                        .accessibilityLabel("Show barcode")
                     }
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
         .background(Color.white.ignoresSafeArea())
         .onAppear { csvURL = makeCSV() }
+        .fullScreenCover(item: $barcodeItem) { item in
+            BarcodeView(code: item.code)
+        }
     }
 
     private var exportLabel: some View {
@@ -122,10 +143,9 @@ struct ItemsView: View {
             return value
         }
 
-        var csv = "Barcode, \n"
+        var csv = "barcode,count\n"
         for item in sortedItems {
-            for _ in 0..<item.count{
-                csv += "\(escape(item.code)), \n"}
+            csv += "\(escape(item.code)),\(item.count)\n"
         }
 
         let safeName = list.name

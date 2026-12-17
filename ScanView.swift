@@ -11,6 +11,7 @@ struct ScanView: View {
     @State private var showItems = false
 
     private var list: ScanList? { store.list(listID) }
+    private var canUndo: Bool { !(list?.history.isEmpty ?? true) }
 
     var body: some View {
         ZStack {
@@ -39,6 +40,15 @@ struct ScanView: View {
                 .allowsHitTesting(false)
         }
         .background(Color.black.ignoresSafeArea())
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            // Don't re-enable sleep just because the item list was opened on top
+            if !showItems {
+                UIApplication.shared.isIdleTimerDisabled = false
+            }
+        }
         .fullScreenCover(isPresented: $showItems) {
             ItemsView(listID: listID)
                 .environmentObject(store)
@@ -74,41 +84,68 @@ struct ScanView: View {
     }
 
     private var footer: some View {
-        Button {
-            showItems = true
-        } label: {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("ITEMS")
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundColor(Theme.red)
-                    Text("\(list?.totalCount ?? 0)")
-                        .font(.system(size: 36, weight: .black))
-                        .foregroundColor(.black)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text("\(list?.uniqueCount ?? 0) UNIQUE")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.black)
-                    HStack(spacing: 6) {
-                        Text("VIEW LIST")
-                            .font(.system(size: 13, weight: .heavy))
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 13, weight: .heavy))
+        HStack(spacing: 0) {
+            // Info section: tap to open the full list
+            Button {
+                showItems = true
+            } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("ITEMS")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundColor(Theme.red)
+                        Text("\(list?.totalCount ?? 0)")
+                            .font(.system(size: 36, weight: .black))
+                            .foregroundColor(.black)
                     }
-                    .foregroundColor(Theme.red)
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text("\(list?.uniqueCount ?? 0) UNIQUE")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.black)
+                        if let last = list?.lastScanned {
+                            Text("LAST \(last)")
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .foregroundColor(Color.black.opacity(0.6))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        HStack(spacing: 6) {
+                            Text("VIEW LIST")
+                                .font(.system(size: 13, weight: .heavy))
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 13, weight: .heavy))
+                        }
+                        .foregroundColor(Theme.red)
+                    }
                 }
+                .padding(.leading, 20)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(Color.white.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) {
-                Rectangle().fill(Theme.red).frame(height: 4)
+            .buttonStyle(.plain)
+
+            // Square undo button: removes the last scan
+            Button {
+                undo()
+            } label: {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 60, height: 60)
+                    .background(Theme.red)
             }
+            .buttonStyle(.plain)
+            .disabled(!canUndo)
+            .opacity(canUndo ? 1 : 0.35)
+            .padding(.horizontal, 16)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .background(Color.white.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(Theme.red).frame(height: 4)
+        }
     }
 
     private func handleScan(_ code: String) {
@@ -121,5 +158,10 @@ struct ScanView: View {
                 flash = 0
             }
         }
+    }
+
+    private func undo() {
+        store.undoLast(in: listID)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 }
